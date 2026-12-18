@@ -54,6 +54,9 @@ p{margin:0;line-height:1.5}
 .pcard:active{background:var(--panel2)}
 .jersey{width:78px;height:78px;border-radius:16px;background:var(--red);display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:40px;color:#fff;flex:none}
 .pcard .name{font-family:var(--display);font-size:30px;font-weight:700}
+.pcard.add{border-style:dashed}
+.pcard.add .name{font-size:24px;white-space:nowrap}
+.pcard.add .jersey{background:var(--panel2);color:var(--muted);font-size:48px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .tile{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:6px;min-height:120px}
 .tile .t{font-family:var(--display);font-size:26px;font-weight:700}
@@ -171,7 +174,7 @@ p{margin:0;line-height:1.5}
     <h1>Goalie Reads</h1>
     <h2>Who's up?</h2>
     <div class="players" id="playerList"></div>
-    <div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><h3>Try the demo</h3><p class="muted">Six reps with every lesson unlocked. Nothing is saved to the boys.</p></div><button class="btn primary" id="demoBtn">Start the demo</button></div>
+    <div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><h3>Try the demo</h3><p class="muted">Six reps with every lesson unlocked. Nothing is saved to any player.</p></div><button class="btn primary" id="demoBtn">Start the demo</button></div>
     <p class="muted">Works offline after the first load. Add it to the Home Screen for the car.</p>
   </div>
 </div>
@@ -301,15 +304,16 @@ p{margin:0;line-height:1.5}
 
 <div id="settings" class="screen" hidden>
   <div class="wrap">
-    <div class="topbar"><button class="btn small" data-go="menu">Back</button><div class="eyebrow">Settings</div></div>
+    <div class="topbar"><button class="btn small" id="setBack" data-go="menu">Back</button><div class="eyebrow">Settings</div></div>
     <h1 id="setTitle"></h1>
     <div class="form">
       <label>Player name<input type="text" id="setName" maxlength="16"></label>
       <div><div style="font-weight:600;margin-bottom:6px">Shoots</div><div class="seg" id="setShoots"><button data-v="L">Left</button><button data-v="R">Right</button></div></div>
-      <label>Age of the goalies he plays against<select id="setGoalie"><option value="6">6 years old</option><option value="7">7 years old</option><option value="8">8 years old</option><option value="9">9 years old</option><option value="10">10 years old</option><option value="11">11 years old</option><option value="12">12 years old</option></select></label>
+      <label>Age of the goalies this player plays against<select id="setGoalie"><option value="6">6 years old</option><option value="7">7 years old</option><option value="8">8 years old</option><option value="9">9 years old</option><option value="10">10 years old</option><option value="11">11 years old</option><option value="12">12 years old</option></select></label>
       <p class="muted">Older goalies are bigger, so they cover more net.</p>
-      <div class="row"><button class="btn primary" id="setSave">Save</button><button class="btn" id="setReset">Reset this player's lessons</button></div>
+      <div class="row"><button class="btn primary" id="setSave">Save</button><button class="btn" id="setReset">Reset this player's lessons</button><button class="btn" id="setRemove">Remove this player</button></div>
       <div class="confirm" id="setConfirm" hidden><span>Clear all lessons and stars for this player?</span><button class="btn small" id="setResetYes" style="background:var(--red);border-color:var(--red)">Clear</button><button class="btn small" id="setResetNo">Keep it</button></div>
+      <div class="confirm" id="removeConfirm" hidden><span>Remove this player and all of their stars? This can't be undone.</span><button class="btn small" id="removeYes" style="background:var(--red);border-color:var(--red)">Remove</button><button class="btn small" id="removeNo">Keep this player</button></div>
       <p id="setMsg" class="muted"></p>
     </div>
   </div>
@@ -880,7 +884,10 @@ const initials=n=>(n||"?").trim()[0]?.toUpperCase()||"?";
 function renderHome(){const el=$("#playerList");el.innerHTML="";DB.profiles.forEach(p=>{const b=document.createElement("button");b.className="pcard";
   b.innerHTML=`<div class="jersey">${initials(p.name)}</div><div><div class="name"></div><div class="muted"></div><div class="muted"></div></div>`;
   b.querySelector(".name").textContent=p.name;const m=b.querySelectorAll(".muted");m[0].textContent=`Shoots ${p.shoots==="L"?"left":"right"}`;
-  m[1].textContent=`${LESSONS.filter(l=>p.learned[l.id]).length} of ${LESSONS.length} reads learned`;b.onclick=()=>{PR=p;openMenu()};el.appendChild(b)});show("home")}
+  m[1].textContent=`${LESSONS.filter(l=>p.learned[l.id]).length} of ${LESSONS.length} reads learned`;b.onclick=()=>{PR=p;openMenu()};el.appendChild(b)});
+  const a=document.createElement("button");a.className="pcard add";
+  a.innerHTML=`<div class="jersey">+</div><div><div class="name">Add a player</div><div class="muted">Name, shooting hand, and goalie age</div></div>`;
+  a.onclick=openAdd;el.appendChild(a);show("home")}
 function learnedCount(){return LESSONS.filter(l=>PR.learned[l.id]).length}
 function openMenu(){if(!PR)return renderHome();$("#menuTitle").textContent=`${PR.name}'s goalie reads`;$("#menuSub").textContent=`Shoots ${PR.shoots==="L"?"left":"right"}. Goalies age ${PR.goalieAge}.`;
   const n=learnedCount();$("#tLearnSub").textContent=n?`${n} of ${LESSONS.length} learned.`:"Start here.";$("#tPlay").disabled=false;$("#playNote").textContent="";
@@ -1070,10 +1077,19 @@ function openProgress(){$("#progTitle").textContent=`${PR.name}'s stars`;const e
     row.innerHTML=`<div><b></b><div class="muted" style="font-size:14px"></div></div><div class="bar"></div><div class="muted" style="font-variant-numeric:tabular-nums">${s.best} ★</div>`;
     row.querySelector("b").textContent=les.title;row.querySelector(".muted").textContent=PR.learned[les.id]?les.rule:"Not learned yet";
     const bar=row.querySelector(".bar");if(n)[["best","var(--open)"],["good","var(--blue)"],["less","#6d7a96"]].forEach(([k,c])=>{const i=document.createElement("i");i.style.width=(s[k]/n*100)+"%";i.style.background=c;bar.appendChild(i)});el.appendChild(row)});show("progress")}
-let setShoots="L";
-function openSettings(){$("#setTitle").textContent=`${PR.name}'s settings`;$("#setName").value=PR.name;setShoots=PR.shoots;setSeg($("#setShoots"),setShoots);$("#setGoalie").value=PR.goalieAge;$("#setMsg").textContent="";$("#setConfirm").hidden=true;show("settings")}
+let setShoots="L",ADDING=false;
+const DEFAULT_IDS=["george","charlie"];
+function openSettings(){ADDING=false;$("#setBack").dataset.go="menu";$("#setSave").textContent="Save";$("#setReset").hidden=false;$("#setRemove").hidden=DEFAULT_IDS.includes(PR.id);
+  $("#setTitle").textContent=`${PR.name}'s settings`;$("#setName").value=PR.name;setShoots=PR.shoots;setSeg($("#setShoots"),setShoots);$("#setGoalie").value=PR.goalieAge;$("#setMsg").textContent="";$("#setConfirm").hidden=true;$("#removeConfirm").hidden=true;show("settings")}
+function openAdd(){ADDING=true;$("#setBack").dataset.go="home";$("#setSave").textContent="Add player";$("#setReset").hidden=true;$("#setRemove").hidden=true;
+  $("#setTitle").textContent="Add a player";$("#setName").value="";setShoots="L";setSeg($("#setShoots"),setShoots);$("#setGoalie").value=11;$("#setMsg").textContent="";$("#setConfirm").hidden=true;$("#removeConfirm").hidden=true;show("settings");$("#setName").focus()}
+function addPlayer(){const name=$("#setName").value.trim();if(!name){$("#setMsg").textContent="Type the player's name first.";$("#setName").focus();return}
+  const p={id:"p"+Date.now(),name,shoots:setShoots,goalieAge:+$("#setGoalie").value,eye:3.8,learned:{},stats:{}};DB.profiles.push(p);save();PR=p;openMenu()}
+$("#setName").oninput=()=>{if(ADDING)$("#setMsg").textContent=""};
+$("#setRemove").onclick=()=>{$("#removeConfirm").hidden=false};$("#removeNo").onclick=()=>{$("#removeConfirm").hidden=true};
+$("#removeYes").onclick=()=>{DB.profiles=DB.profiles.filter(p=>p!==PR);save();PR=null;renderHome()};
 $("#setShoots").onclick=e=>{const b=e.target.closest("button");if(!b)return;setShoots=b.dataset.v;setSeg($("#setShoots"),setShoots)};
-$("#setSave").onclick=()=>{PR.name=$("#setName").value.trim()||PR.name;PR.shoots=setShoots;PR.goalieAge=+$("#setGoalie").value;save();$("#setMsg").textContent="Saved";$("#setTitle").textContent=`${PR.name}'s settings`};
+$("#setSave").onclick=()=>{if(ADDING)return addPlayer();PR.name=$("#setName").value.trim()||PR.name;PR.shoots=setShoots;PR.goalieAge=+$("#setGoalie").value;save();$("#setMsg").textContent="Saved";$("#setTitle").textContent=`${PR.name}'s settings`};
 $("#setReset").onclick=()=>{$("#setConfirm").hidden=false};$("#setResetNo").onclick=()=>{$("#setConfirm").hidden=true};
 $("#setResetYes").onclick=()=>{PR.learned={};PR.stats={};save();$("#setConfirm").hidden=true;$("#setMsg").textContent="Progress cleared"};
 $("#appSetBtn").onclick=()=>{$("#voiceToggle").checked=DB.voice!==false;$("#autoToggle").checked=DB.coachAuto!==false;$("#resetAllConfirm").hidden=true;$("#resetAllMsg").textContent="";show("appset")};
